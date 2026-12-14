@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Transport Accessibility Simulator</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background: #f4f4f4;
+}
+
+h1 {
+    margin-bottom: 20px;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 20px;
+    background: white;
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+}
+
+th {
+    background: #333;
+    color: white;
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 16px;
+    margin-right: 10px;
+}
+
+.result {
+    background: white;
+    padding: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Transport Accessibility Simulator MVP</h1>
+
+<h2>Towns</h2>
+
+<table id="townTable">
+<thead>
+<tr>
+<th>Town</th>
+<th>Population</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<button onclick="runSimulation()">Run 10 Years</button>
+<button onclick="upgradeRoute()">Upgrade Alpha → Bravo Rail Link</button>
+
+<div class="result">
+<h2>Simulation Output</h2>
+<pre id="output"></pre>
+</div>
+
+<script>
+
+let towns = [
+    {name: "Alpha", population: 10000},
+    {name: "Bravo", population: 20000},
+    {name: "Charlie", population: 15000},
+    {name: "Delta", population: 8000},
+    {name: "Echo", population: 12000}
+];
+
+let routes = [
+    {from: "Alpha", to: "Bravo", time: 60},
+    {from: "Alpha", to: "Charlie", time: 60},
+    {from: "Bravo", to: "Charlie", time: 20},
+    {from: "Charlie", to: "Delta", time: 40},
+    {from: "Delta", to: "Echo", time: 30}
+];
+
+function renderTable() {
+
+    const body = document.querySelector("#townTable tbody");
+
+    body.innerHTML = "";
+
+    towns.forEach(town => {
+
+        body.innerHTML += `
+        <tr>
+            <td>${town.name}</td>
+            <td>${Math.round(town.population)}</td>
+        </tr>`;
+    });
+}
+
+function accessibilityScore(town) {
+
+    let score = town.population;
+
+    routes.forEach(route => {
+
+        if(route.from === town.name){
+
+            const target = towns.find(t => t.name === route.to);
+
+            score += target.population / route.time;
+        }
+
+        if(route.to === town.name){
+
+            const source = towns.find(t => t.name === route.from);
+
+            score += source.population / route.time;
+        }
+    });
+
+    return score;
+}
+
+function simulateYear() {
+
+    const scores = {};
+
+    towns.forEach(t => {
+        scores[t.name] = accessibilityScore(t);
+    });
+
+    let changes = {};
+
+    towns.forEach(t => changes[t.name] = 0);
+
+    for(let i = 0; i < towns.length; i++) {
+
+        for(let j = 0; j < towns.length; j++) {
+
+            if(i === j) continue;
+
+            const source = towns[i];
+            const target = towns[j];
+
+            const diff = scores[target.name] - scores[source.name];
+
+            if(diff > 0){
+
+                const migrants =
+                    source.population * 0.001 * (diff / scores[source.name]);
+
+                changes[source.name] -= migrants;
+                changes[target.name] += migrants;
+            }
+        }
+    }
+
+    towns.forEach(t => {
+        t.population += changes[t.name];
+    });
+}
+
+function runSimulation() {
+
+    let log = "";
+
+    for(let year = 1; year <= 10; year++){
+
+        simulateYear();
+
+        log += `Year ${year}\n`;
+
+        towns.forEach(t => {
+            log += `${t.name}: ${Math.round(t.population)}\n`;
+        });
+
+        log += "\n";
+    }
+
+    document.getElementById("output").textContent = log;
+
+    renderTable();
+}
+
+function upgradeRoute(){
+
+    const route = routes.find(
+        r => r.from === "Alpha" && r.to === "Bravo"
+    );
+
+    route.time = 15;
+
+    alert("Alpha → Bravo upgraded from 60 mins to 15 mins");
+}
+
+renderTable();
+
+</script>
+
+</body>
+</html>
