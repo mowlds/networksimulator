@@ -1,207 +1,713 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Transport Accessibility Simulator</title>
-
-<style>
-body {
-    font-family: Arial, sans-serif;
-    margin: 20px;
-    background: #f4f4f4;
-}
-
-h1 {
-    margin-bottom: 20px;
-}
-
-table {
-    border-collapse: collapse;
-    width: 100%;
-    margin-bottom: 20px;
-    background: white;
-}
-
-th, td {
-    border: 1px solid #ddd;
-    padding: 8px;
-}
-
-th {
-    background: #333;
-    color: white;
-}
-
-button {
-    padding: 10px 20px;
-    font-size: 16px;
-    margin-right: 10px;
-}
-
-.result {
-    background: white;
-    padding: 15px;
-}
-</style>
-</head>
-
-<body>
-
-<h1>Transport Accessibility Simulator MVP</h1>
-
-<h2>Towns</h2>
-
-<table id="townTable">
-<thead>
-<tr>
-<th>Town</th>
-<th>Population</th>
-</tr>
-</thead>
-<tbody></tbody>
-</table>
-
-<button onclick="runSimulation()">Run 10 Years</button>
-<button onclick="upgradeRoute()">Upgrade Alpha → Bravo Rail Link</button>
-
-<div class="result">
-<h2>Simulation Output</h2>
-<pre id="output"></pre>
-</div>
-
-<script>
-
-let towns = [
-    {name: "Alpha", population: 10000},
-    {name: "Bravo", population: 20000},
-    {name: "Charlie", population: 15000},
-    {name: "Delta", population: 8000},
-    {name: "Echo", population: 12000}
-];
-
-let routes = [
-    {from: "Alpha", to: "Bravo", time: 60},
-    {from: "Alpha", to: "Charlie", time: 60},
-    {from: "Bravo", to: "Charlie", time: 20},
-    {from: "Charlie", to: "Delta", time: 40},
-    {from: "Delta", to: "Echo", time: 30}
-];
-
-function renderTable() {
-
-    const body = document.querySelector("#townTable tbody");
-
-    body.innerHTML = "";
-
-    towns.forEach(town => {
-
-        body.innerHTML += `
-        <tr>
-            <td>${town.name}</td>
-            <td>${Math.round(town.population)}</td>
-        </tr>`;
-    });
-}
-
-function accessibilityScore(town) {
-
-    let score = town.population;
-
-    routes.forEach(route => {
-
-        if(route.from === town.name){
-
-            const target = towns.find(t => t.name === route.to);
-
-            score += target.population / route.time;
-        }
-
-        if(route.to === town.name){
-
-            const source = towns.find(t => t.name === route.from);
-
-            score += source.population / route.time;
-        }
-    });
-
-    return score;
-}
-
-function simulateYear() {
-
-    const scores = {};
-
-    towns.forEach(t => {
-        scores[t.name] = accessibilityScore(t);
-    });
-
-    let changes = {};
-
-    towns.forEach(t => changes[t.name] = 0);
-
-    for(let i = 0; i < towns.length; i++) {
-
-        for(let j = 0; j < towns.length; j++) {
-
-            if(i === j) continue;
-
-            const source = towns[i];
-            const target = towns[j];
-
-            const diff = scores[target.name] - scores[source.name];
-
-            if(diff > 0){
-
-                const migrants =
-                    source.population * 0.001 * (diff / scores[source.name]);
-
-                changes[source.name] -= migrants;
-                changes[target.name] += migrants;
-            }
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%232f7852%22/><path d=%22M16 48 31 31 37 36 49 16%22 fill=%22none%22 stroke=%22white%22 stroke-width=%226%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+  <title>NetworkShift — Transport Accessibility Simulator</title>
+  <style>
+    :root {
+      --ink: #17211b;
+      --muted: #68736d;
+      --paper: #f7f8f5;
+      --panel: #ffffff;
+      --line: #dde2dc;
+      --green: #2f7852;
+      --green-dark: #235d3f;
+      --green-soft: #e8f1eb;
+      --amber: #c79032;
+      --red: #b65b50;
     }
 
-    towns.forEach(t => {
-        t.population += changes[t.name];
-    });
-}
+    * { box-sizing: border-box; }
 
-function runSimulation() {
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
 
-    let log = "";
+    button, input, select { font: inherit; }
 
-    for(let year = 1; year <= 10; year++){
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+    }
 
-        simulateYear();
+    aside {
+      border-right: 1px solid var(--line);
+      background: #fbfcfa;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
 
-        log += `Year ${year}\n`;
+    main { min-width: 0; padding: 28px 32px 48px; }
 
-        towns.forEach(t => {
-            log += `${t.name}: ${Math.round(t.population)}\n`;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 760;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--green);
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 18px;
+    }
+
+    .control-section {
+      border-top: 1px solid var(--line);
+      padding-top: 18px;
+    }
+
+    .control-section h2 {
+      margin: 0 0 14px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: var(--muted);
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 650;
+      margin-bottom: 7px;
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--green); }
+    input[type="number"], select {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      color: var(--ink);
+      padding: 0 10px;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    .range-value {
+      float: right;
+      color: var(--green);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .route-edit {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .route-edit select { grid-column: 1 / -1; }
+
+    .actions {
+      display: grid;
+      gap: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 9px;
+      min-height: 42px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .primary { background: var(--green); color: white; }
+    .primary:hover { background: var(--green-dark); }
+    .secondary { background: var(--green-soft); color: var(--green-dark); }
+    .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(28px, 3vw, 44px);
+      line-height: 1;
+      margin: 0 0 8px;
+      letter-spacing: -0.035em;
+    }
+
+    .subtitle { color: var(--muted); margin: 0; }
+
+    .status {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: white;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.55fr) minmax(300px, 0.75fr);
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    #network { width: 100%; height: 430px; display: block; }
+
+    .edge { stroke: #bdc7c0; stroke-width: 5; }
+    .edge-upgraded { stroke: var(--green); stroke-width: 8; }
+    .edge-hit { stroke: transparent; stroke-width: 18; cursor: pointer; }
+
+    .town { cursor: pointer; }
+    .town-circle { fill: white; stroke: var(--green); stroke-width: 3; }
+    .town-dot { fill: var(--green); }
+    .town-label { font-size: 14px; font-weight: 800; fill: var(--ink); }
+    .town-pop { font-size: 12px; fill: var(--muted); }
+
+    .route-label {
+      font-size: 11px;
+      fill: var(--muted);
+      paint-order: stroke;
+      stroke: white;
+      stroke-width: 5px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stat {
+      padding: 16px;
+      border-right: 1px solid var(--line);
+    }
+    .stat:nth-child(2) { border-right: 0; }
+    .stat-label { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+    .stat-value { font-size: 22px; font-weight: 780; font-variant-numeric: tabular-nums; }
+
+    .chart-wrap { height: 250px; padding: 14px 10px 6px; }
+    #chart { width: 100%; height: 100%; }
+
+    .table-panel { grid-column: 1 / -1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 11px 16px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 12px; font-weight: 700; }
+    td { font-size: 14px; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: 0; }
+    .change-positive { color: var(--green); }
+    .change-negative { color: var(--red); }
+
+    .empty-note { color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 220px minmax(0, 1fr); }
+      main { padding: 24px 20px 40px; }
+      .dashboard { grid-template-columns: 1fr; }
+      .table-panel { grid-column: 1; }
+    }
+
+    @media (max-width: 720px) {
+      .shell { display: block; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      .actions { grid-template-columns: repeat(3, 1fr); }
+      main { padding: 20px 12px 36px; }
+      header { align-items: center; }
+      .status { display: none; }
+      #network { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="brand-mark">↗</span> NetworkShift</div>
+
+      <section class="control-section">
+        <h2>Scenario</h2>
+        <div class="field">
+          <label for="years">Projection <span class="range-value" id="yearsValue">20 years</span></label>
+          <input id="years" type="range" min="5" max="30" value="20">
+        </div>
+        <div class="field">
+          <label for="migration">Annual migration <span class="range-value" id="migrationValue">0.8%</span></label>
+          <input id="migration" type="range" min="0.1" max="2" value="0.8" step="0.1">
+        </div>
+      </section>
+
+      <section class="control-section">
+        <h2>Transport upgrade</h2>
+        <div class="route-edit">
+          <select id="routeSelect" aria-label="Route to upgrade"></select>
+          <div>
+            <label for="upgradeTime">New time</label>
+            <input id="upgradeTime" type="number" min="5" max="180" value="15">
+          </div>
+          <button class="secondary" id="applyUpgrade" style="height:38px; min-height:38px; align-self:end">Apply</button>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <h2>Run model</h2>
+        <div class="actions">
+          <button class="primary" id="runButton">Run comparison</button>
+          <button class="ghost" id="resetButton">Reset</button>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <header>
+        <div>
+          <h1>Transport accessibility</h1>
+          <p class="subtitle">Explore how faster connections reshape population over time.</p>
+        </div>
+        <div class="status" id="status">Ready · baseline model</div>
+      </header>
+
+      <div class="dashboard">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Regional network</h2>
+            <div class="legend">
+              <span><i style="background:#bdc7c0"></i> Existing route</span>
+              <span><i style="background:#2f7852"></i> Upgraded</span>
+            </div>
+          </div>
+          <svg id="network" viewBox="0 0 700 430" role="img" aria-label="Map of towns and transport routes"></svg>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Population outlook</h2>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Largest gain</div>
+              <div class="stat-value" id="largestGain">—</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Largest loss</div>
+              <div class="stat-value" id="largestLoss">—</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <svg id="chart" role="img" aria-label="Population projection chart"></svg>
+          </div>
+        </section>
+
+        <section class="panel table-panel">
+          <div class="panel-header">
+            <h2>Town outcomes</h2>
+            <span class="empty-note" id="tableNote">Baseline projection</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Town</th>
+                <th>Population</th>
+                <th>Baseline change</th>
+                <th>Upgraded change</th>
+              </tr>
+            </thead>
+            <tbody id="townRows"></tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const initialTowns = [
+      { name: "Alpha", population: 10000, x: 170, y: 110 },
+      { name: "Bravo", population: 20000, x: 410, y: 80 },
+      { name: "Charlie", population: 15000, x: 330, y: 220 },
+      { name: "Delta", population: 8000, x: 540, y: 270 },
+      { name: "Echo", population: 12000, x: 150, y: 320 }
+    ];
+
+    const initialRoutes = [
+      { from: "Alpha", to: "Bravo", time: 60 },
+      { from: "Alpha", to: "Charlie", time: 60 },
+      { from: "Bravo", to: "Charlie", time: 20 },
+      { from: "Charlie", to: "Delta", time: 40 },
+      { from: "Delta", to: "Echo", time: 30 },
+      { from: "Echo", to: "Alpha", time: 50 }
+    ];
+
+    let towns = structuredClone(initialTowns);
+    let routes = structuredClone(initialRoutes);
+    let baselineTimeline = [];
+    let upgradedTimeline = [];
+    let hasRun = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function fmt(value) {
+      return Math.round(value).toLocaleString("en-GB");
+    }
+
+    function fmtChange(value) {
+      const rounded = Math.round(value);
+      return `${rounded >= 0 ? "+" : ""}${fmt(rounded)}`;
+    }
+
+    function routeKey(route) {
+      return `${route.from}|${route.to}`;
+    }
+
+    function getRoute(from, to) {
+      return routes.find(r =>
+        (r.from === from && r.to === to) || (r.from === to && r.to === from)
+      );
+    }
+
+    function populateRouteSelect() {
+      const select = $("routeSelect");
+      select.innerHTML = routes.map((route, index) =>
+        `<option value="${index}">${route.from} → ${route.to} (${route.time} min)</option>`
+      ).join("");
+    }
+
+    function renderNetwork() {
+      const svg = $("network");
+      let markup = "";
+
+      routes.forEach(route => {
+        const a = towns.find(t => t.name === route.from);
+        const b = towns.find(t => t.name === route.to);
+        const isUpgraded = route.upgraded;
+        markup += `
+          <line class="${isUpgraded ? "edge-upgraded" : "edge"}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>
+          <line class="edge-hit" data-route="${routeKey(route)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>
+          <text class="route-label" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 8}">${route.time} min</text>
+        `;
+      });
+
+      towns.forEach(town => {
+        const radius = 19 + Math.sqrt(town.population) * 0.08;
+        markup += `
+          <g class="town" data-town="${town.name}">
+            <circle class="town-circle" cx="${town.x}" cy="${town.y}" r="${radius}"></circle>
+            <circle class="town-dot" cx="${town.x}" cy="${town.y}" r="5"></circle>
+            <text class="town-label" x="${town.x}" y="${town.y - radius - 10}" text-anchor="middle">${town.name}</text>
+            <text class="town-pop" x="${town.x}" y="${town.y + radius + 18}" text-anchor="middle">${fmt(town.population)}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = markup;
+
+      svg.querySelectorAll(".edge-hit").forEach(line => {
+        line.addEventListener("click", () => {
+          const key = line.dataset.route;
+          const index = routes.findIndex(r => routeKey(r) === key);
+          if (index >= 0) {
+            $("routeSelect").value = index;
+            $("upgradeTime").value = routes[index].time;
+          }
+        });
+      });
+    }
+
+    function shortestTimes(routeSet) {
+      const names = towns.map(t => t.name);
+      const distances = {};
+      names.forEach(a => {
+        distances[a] = {};
+        names.forEach(b => distances[a][b] = a === b ? 0 : Infinity);
+      });
+
+      routeSet.forEach(route => {
+        distances[route.from][route.to] = route.time;
+        distances[route.to][route.from] = route.time;
+      });
+
+      names.forEach(k => names.forEach(i => names.forEach(j => {
+        const candidate = distances[i][k] + distances[k][j];
+        if (candidate < distances[i][j]) distances[i][j] = candidate;
+      })));
+
+      return distances;
+    }
+
+    function accessibility(name, populationByName, distances) {
+      let score = 0;
+      towns.forEach(target => {
+        if (target.name === name) return;
+        const time = distances[name][target.name];
+        if (Number.isFinite(time)) score += populationByName[target.name] / Math.pow(1 + time, 1.15);
+      });
+      return score;
+    }
+
+    function simulate(routeSet, years, migrationRate) {
+      let populationByName = Object.fromEntries(initialTowns.map(t => [t.name, t.population]));
+      const timeline = [structuredClone(populationByName)];
+
+      for (let year = 0; year < years; year++) {
+        const distances = shortestTimes(routeSet);
+        const scores = {};
+        towns.forEach(town => {
+          scores[town.name] = accessibility(town.name, populationByName, distances);
         });
 
-        log += "\n";
+        const changes = Object.fromEntries(towns.map(t => [t.name, 0]));
+        towns.forEach(source => {
+          let outflow = 0;
+          const candidates = [];
+          let scoreTotal = 0;
+
+          towns.forEach(target => {
+            if (target.name === source.name) return;
+            const advantage = scores[target.name] - scores[source.name];
+            if (advantage > 0) {
+              const weight = advantage / Math.max(scores[source.name], 1);
+              candidates.push({ target: target.name, weight });
+              scoreTotal += weight;
+            }
+          });
+
+          if (scoreTotal > 0) {
+            outflow = populationByName[source.name] * migrationRate * Math.min(1, scoreTotal);
+            outflow = Math.min(outflow, populationByName[source.name] * 0.03);
+
+            candidates.forEach(candidate => {
+              const moved = outflow * candidate.weight / scoreTotal;
+              changes[source.name] -= moved;
+              changes[candidate.target] += moved;
+            });
+          }
+        });
+
+        towns.forEach(town => {
+          populationByName[town.name] = Math.max(100, populationByName[town.name] + changes[town.name]);
+        });
+
+        timeline.push(structuredClone(populationByName));
+      }
+
+      return timeline;
     }
 
-    document.getElementById("output").textContent = log;
+    function renderChart() {
+      const svg = $("chart");
+      const width = 420;
+      const height = 230;
+      const pad = { left: 48, right: 12, top: 18, bottom: 32 };
+      const years = Number($("years").value);
 
+      const names = towns.map(t => t.name);
+      const allValues = [];
+      (baselineTimeline.length ? baselineTimeline : [[]]).forEach((year, i) => {
+        names.forEach(name => {
+          if (year[name] !== undefined) allValues.push(year[name]);
+        });
+      });
+      if (upgradedTimeline.length) upgradedTimeline.forEach(year => names.forEach(name => allValues.push(year[name])));
+
+      const max = allValues.length ? Math.max(...allValues) : 20000;
+      const min = allValues.length ? Math.min(...allValues) : 8000;
+      const yMin = Math.max(0, min * 0.75);
+      const yMax = max * 1.08;
+      const x = i => pad.left + (i / years) * (width - pad.left - pad.right);
+      const y = value => pad.top + (1 - (value - yMin) / (yMax - yMin)) * (height - pad.top - pad.bottom);
+
+      let markup = "";
+      for (let i = 0; i <= 4; i++) {
+        const value = yMin + (yMax - yMin) * i / 4;
+        const gy = y(value);
+        markup += `<line x1="${pad.left}" y1="${gy}" x2="${width - pad.right}" y2="${gy}" stroke="#e8ece7" />`;
+        markup += `<text x="${pad.left - 8}" y="${gy + 4}" text-anchor="end" font-size="10" fill="#68736d">${Math.round(value / 1000)}k</text>`;
+      }
+
+      markup += `<text x="${pad.left}" y="${height - 7}" text-anchor="middle" font-size="10" fill="#68736d">0</text>`;
+      markup += `<text x="${width - pad.right}" y="${height - 7}" text-anchor="middle" font-size="10" fill="#68736d">${years} years</text>`;
+
+      const colors = ["#2f7852", "#c79032", "#627dba", "#b65b50", "#7a657e"];
+
+      function drawTimeline(timeline, dashed = false) {
+        names.forEach((name, townIndex) => {
+          const points = timeline.map((year, i) => `${x(i)},${y(year[name])}`).join(" ");
+          markup += `<polyline points="${points}" fill="none" stroke="${colors[townIndex]}" stroke-width="${dashed ? 2 : 3}" ${dashed ? 'stroke-dasharray="5 5"' : ""} stroke-linejoin="round" />`;
+        });
+      }
+
+      if (baselineTimeline.length) drawTimeline(baselineTimeline, false);
+      if (upgradedTimeline.length) drawTimeline(upgradedTimeline, true);
+
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.innerHTML = markup;
+    }
+
+    function renderTable() {
+      const initial = Object.fromEntries(initialTowns.map(t => [t.name, t.population]));
+      const baselineEnd = baselineTimeline.at(-1);
+      const upgradeEnd = upgradedTimeline.at(-1);
+      $("townRows").innerHTML = towns.map(town => {
+        const baseline = baselineEnd ? baselineEnd[town.name] - initial[town.name] : 0;
+        const upgraded = upgradeEnd ? upgradeEnd[town.name] - initial[town.name] : null;
+        const latest = upgradeEnd ? upgradeEnd[town.name] : baselineEnd ? baselineEnd[town.name] : town.population;
+        const changeClass = value => value >= 0 ? "change-positive" : "change-negative";
+
+        return `
+          <tr>
+            <td><strong>${town.name}</strong></td>
+            <td>${fmt(latest)}</td>
+            <td class="${changeClass(baseline)}">${fmtChange(baseline)}</td>
+            <td>${upgraded === null ? "—" : `<span class="${changeClass(upgraded)}">${fmtChange(upgraded)}</span>`}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderSummary() {
+      const initial = Object.fromEntries(initialTowns.map(t => [t.name, t.population]));
+      const end = upgradedTimeline.length ? upgradedTimeline.at(-1) : baselineTimeline.at(-1);
+      if (!end) return;
+
+      const outcomes = towns.map(town => ({
+        name: town.name,
+        change: end[town.name] - initial[town.name]
+      })).sort((a, b) => b.change - a.change);
+
+      $("largestGain").textContent = `${outcomes[0].name} ${fmtChange(outcomes[0].change)}`;
+      $("largestLoss").textContent = `${outcomes.at(-1).name} ${fmtChange(outcomes.at(-1).change)}`;
+    }
+
+    function runComparison() {
+      const years = Number($("years").value);
+      const migrationRate = Number($("migration").value) / 100;
+
+      const baselineRoutes = structuredClone(initialRoutes);
+      baselineTimeline = simulate(baselineRoutes, years, migrationRate);
+
+      const upgradedRoutes = structuredClone(initialRoutes);
+      const routeIndex = Number($("routeSelect").value);
+      const selected = routes[routeIndex];
+      const matchingRoute = upgradedRoutes.find(r =>
+        (r.from === selected.from && r.to === selected.to) ||
+        (r.from === selected.to && r.to === selected.from)
+      );
+      if (matchingRoute) {
+        matchingRoute.time = Number($("upgradeTime").value);
+        matchingRoute.upgraded = true;
+      }
+      upgradedTimeline = simulate(upgradedRoutes, years, migrationRate);
+      towns = towns.map(town => ({
+        ...town,
+        population: upgradedTimeline.at(-1)[town.name]
+      }));
+      hasRun = true;
+
+      routes = upgradedRoutes;
+      renderNetwork();
+      renderTable();
+      renderSummary();
+      renderChart();
+      $("status").textContent = `Completed · ${years}-year scenario`;
+      $("tableNote").textContent = `${selected.from}–${selected.to} upgraded to ${matchingRoute.time} min`;
+    }
+
+    function reset() {
+      towns = structuredClone(initialTowns);
+      routes = structuredClone(initialRoutes);
+      baselineTimeline = [];
+      upgradedTimeline = [];
+      hasRun = false;
+      $("years").value = 20;
+      $("migration").value = 0.8;
+      $("upgradeTime").value = 15;
+      $("yearsValue").textContent = "20 years";
+      $("migrationValue").textContent = "0.8%";
+      $("status").textContent = "Ready · baseline model";
+      $("tableNote").textContent = "Baseline projection";
+      $("largestGain").textContent = "—";
+      $("largestLoss").textContent = "—";
+      populateRouteSelect();
+      renderNetwork();
+      renderTable();
+      renderChart();
+    }
+
+    $("years").addEventListener("input", event => {
+      $("yearsValue").textContent = `${event.target.value} years`;
+    });
+
+    $("migration").addEventListener("input", event => {
+      $("migrationValue").textContent = `${Number(event.target.value).toFixed(1)}%`;
+    });
+
+    $("routeSelect").addEventListener("change", event => {
+      const route = routes[Number(event.target.value)];
+      $("upgradeTime").value = Math.min(route.time, 15);
+    });
+
+    $("applyUpgrade").addEventListener("click", () => {
+      const index = Number($("routeSelect").value);
+      const route = routes[index];
+      const newTime = Number($("upgradeTime").value);
+      if (!Number.isFinite(newTime) || newTime < 5) return;
+      route.time = newTime;
+      route.upgraded = true;
+      populateRouteSelect();
+      $("routeSelect").value = index;
+      renderNetwork();
+      $("status").textContent = `${route.from}–${route.to} upgraded · not yet run`;
+    });
+
+    $("runButton").addEventListener("click", runComparison);
+    $("resetButton").addEventListener("click", reset);
+
+    populateRouteSelect();
+    renderNetwork();
     renderTable();
-}
-
-function upgradeRoute(){
-
-    const route = routes.find(
-        r => r.from === "Alpha" && r.to === "Bravo"
-    );
-
-    route.time = 15;
-
-    alert("Alpha → Bravo upgraded from 60 mins to 15 mins");
-}
-
-renderTable();
-
-</script>
-
+    renderChart();
+  </script>
 </body>
 </html>
